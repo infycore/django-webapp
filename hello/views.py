@@ -1,6 +1,7 @@
 import os
 import logging
 import requests
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from django.shortcuts import render, redirect
 
@@ -68,7 +69,17 @@ def authorize(request):
     company_info = get_company_info(access_token)
     logger.info(f'Company info: {company_info}')
 
-    return redirect(rippling_redirect_uri)
+    # Validate redirect URL to prevent open redirect vulnerability
+    redirect_url = rippling_redirect_uri
+    if redirect_url and url_has_allowed_host_and_scheme(
+        url=redirect_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure()
+    ):
+        return redirect(redirect_url)
+    else:
+        # Fallback to safe default if URL validation fails
+        return redirect('/')
 
 
 def db(request):
